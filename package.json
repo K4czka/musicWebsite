@@ -1,0 +1,26 @@
+{
+  "name": "music-website",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Strona streamingowa dla jednego wykonawcy",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "bot": "node --disable-warning=ExperimentalWarning bot/index.js",
+    "bot:sprawdz": "node --disable-warning=ExperimentalWarning bot/index.js --sprawdz"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.28.1",
+    "express": "^5.3.0",
+    "ffmpeg-static": "^5.3.0",
+    "multer": "^2.5.0",
+    "opusscript": "^0.0.8"
+  }
+}

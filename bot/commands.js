@@ -1,7 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, MessageFlags } from 'discord.js';
 import { site, toTrack } from './site.js';
 import {
-  fmtTime, progressBar, normalize, TYPE_LABEL, truncate, tracksLabel,
+  fmtTime, progressBar, normalize, TYPE_LABEL, truncate, tracksLabel, NOTE, say,
 } from './format.js';
 
 const COLOR = 0xffffff;
@@ -24,7 +24,7 @@ export const commandData = [
   new SlashCommandBuilder().setName('pauza').setDescription('Wstrzymuje albo wznawia odtwarzanie'),
   new SlashCommandBuilder().setName('stop').setDescription('Zatrzymuje muzykę, czyści kolejkę i wychodzi z kanału'),
   new SlashCommandBuilder().setName('kolejka').setDescription('Pokazuje, co gra i co będzie dalej'),
-  new SlashCommandBuilder().setName('teraz').setDescription('Pokazuje aktualny utwór'),
+  new SlashCommandBuilder().setName('jakiutwor').setDescription('Pokazuje, jaki utwór teraz gra'),
   new SlashCommandBuilder()
     .setName('glosnosc')
     .setDescription('Ustawia głośność bota (0–100%)')
@@ -33,27 +33,28 @@ export const commandData = [
 
 // ---------- Pomocnicze ----------
 
+// Tekst odpowiedzi dostaje prefiks z nutką; embedy mają nutkę w nagłówku.
 const reply = (interaction, content, { ephemeral = false, embeds } = {}) => {
-  const payload = { content, embeds, flags: ephemeral ? MessageFlags.Ephemeral : undefined };
+  const payload = { content: content ? say(content) : null, embeds, flags: ephemeral ? MessageFlags.Ephemeral : undefined };
   return interaction.deferred || interaction.replied ? interaction.editReply(payload) : interaction.reply(payload);
 };
 
 const trackLine = (t) => `**${t.title}** · ${t.albumTitle} · \`${fmtTime(t.duration)}\``;
 
-/** Embed "Teraz gra" — używany przez /teraz i przy starcie każdego utworu. */
+/** Embed "Teraz gra" — używany przez /jakiutwor i przy starcie każdego utworu. */
 export function nowPlayingEmbed(music, entry, { withProgress = false } = {}) {
   const t = entry.track;
   const lines = [`${t.albumTitle}`];
   if (withProgress) {
     lines.push('', `${progressBar(music.position, t.duration)}  \`${fmtTime(music.position)} / ${fmtTime(t.duration)}\``);
-    if (music.paused) lines.push('⏸️ Wstrzymane');
+    if (music.paused) lines.push('Wstrzymane');
   } else {
     lines.push(`\`${fmtTime(t.duration)}\``);
   }
-  const by = entry.radio ? '📻 Radio' : entry.requestedBy ? `Dodane przez ${entry.requestedBy}` : null;
+  const by = entry.radio ? 'Z radia' : entry.requestedBy ? `Dodane przez ${entry.requestedBy}` : null;
   const embed = new EmbedBuilder()
     .setColor(COLOR)
-    .setAuthor({ name: 'Teraz gra' })
+    .setAuthor({ name: `${NOTE} Teraz gra` })
     .setTitle(t.title)
     .setDescription(lines.join('\n'));
   const footer = [by, `Głośność ${Math.round(music.volume * 100)}%`, music.radio ? 'radio włączone' : null].filter(Boolean).join(' · ');
@@ -67,7 +68,7 @@ export function nowPlayingEmbed(music, entry, { withProgress = false } = {}) {
  */
 function voiceCheck(interaction, music) {
   const channel = interaction.member?.voice?.channel;
-  if (!channel) return { error: 'Najpierw wejdź na kanał głosowy.' };
+  if (!channel) return { error: 'Musisz być na kanale głosowym, aby włączyć muzykę.' };
   if (music?.channelId && music.channelId !== channel.id) {
     return { error: `Bot gra teraz na kanale <#${music.channelId}>. Dołącz tam, żeby nim sterować.` };
   }
@@ -138,7 +139,7 @@ export async function handleCommand(interaction, manager) {
   const existing = manager.peek(interaction.guildId);
 
   // Komendy tylko do odczytu — działają z każdego miejsca.
-  if (commandName === 'teraz') {
+  if (commandName === 'jakiutwor') {
     if (!existing?.current) return reply(interaction, 'Teraz nic nie gra.', { ephemeral: true });
     return reply(interaction, null, { embeds: [nowPlayingEmbed(existing, existing.current, { withProgress: true })] });
   }
@@ -152,9 +153,9 @@ export async function handleCommand(interaction, manager) {
     const total = existing.queue.reduce((s, e) => s + (e.track.duration || 0), 0);
     const embed = new EmbedBuilder()
       .setColor(COLOR)
-      .setTitle('Kolejka')
+      .setTitle(`${NOTE} Kolejka`)
       .setDescription([
-        existing.current ? `**Teraz gra:** ${trackLine(existing.current.track)}${existing.paused ? ' ⏸️' : ''}` : null,
+        existing.current ? `**Teraz gra:** ${trackLine(existing.current.track)}${existing.paused ? ' (wstrzymane)' : ''}` : null,
         '',
         upcoming.length ? upcoming.join('\n') : '_Nic więcej w kolejce._',
         more > 0 ? `…i jeszcze ${tracksLabel(more)}` : null,
@@ -162,7 +163,7 @@ export async function handleCommand(interaction, manager) {
       .setFooter({
         text: [
           existing.queue.length ? `${tracksLabel(existing.queue.length)} · ${fmtTime(total)}` : null,
-          existing.radio ? '📻 Radio włączone — po kolejce grają losowe utwory' : null,
+          existing.radio ? 'Radio włączone' : null,
         ].filter(Boolean).join(' · ') || ' ',
       });
     return reply(interaction, null, { embeds: [embed] });
@@ -184,8 +185,8 @@ export async function handleCommand(interaction, manager) {
         const position = music.current ? music.queue.length + 1 : 0;
         music.enqueue([track], interaction.user.toString());
         return reply(interaction, position
-          ? `➕ Dodano do kolejki (pozycja ${position}): ${trackLine(track)}`
-          : `▶️ Gram: ${trackLine(track)}`);
+          ? `Dodano do kolejki (pozycja ${position}): ${trackLine(track)}`
+          : `Gram: ${trackLine(track)}`);
       }
 
       if (commandName === 'album') {
@@ -196,23 +197,19 @@ export async function handleCommand(interaction, manager) {
         const wasPlaying = Boolean(music.current);
         music.enqueue(data.tracks.map(toTrack), interaction.user.toString());
         const a = data.album;
-        return reply(interaction, `${wasPlaying ? '➕ Dodano do kolejki' : '▶️ Gram'}: **${a.title}** (${TYPE_LABEL[a.type]}) — ${tracksLabel(data.tracks.length)}`);
+        return reply(interaction, `${wasPlaying ? 'Dodano do kolejki' : 'Gram'}: **${a.title}** (${TYPE_LABEL[a.type]}) — ${tracksLabel(data.tracks.length)}`);
       }
 
       // /radio — przełącznik
       if (music.radio) {
         music.setRadio(false);
-        return reply(interaction, music.current
-          ? '📻 Radio wyłączone. Dokończę kolejkę i to, co gra.'
-          : '📻 Radio wyłączone.');
+        return reply(interaction, 'Radio wyłączone');
       }
       await music.connect(check.channel);
       music.setRadio(true);
-      return reply(interaction, music.queue.length || music.current
-        ? '📻 Radio włączone — po kolejce zagram losowe utwory z dyskografii.'
-        : '📻 Radio włączone — gram losowe utwory z dyskografii.');
+      return reply(interaction, 'Radio włączone');
     } catch (err) {
-      return reply(interaction, `⚠️ ${err.message}`);
+      return reply(interaction, err.message);
     }
   }
 
@@ -224,16 +221,16 @@ export async function handleCommand(interaction, manager) {
     case 'pomin': {
       const skipped = existing.current.track;
       existing.skip();
-      return reply(interaction, `⏭️ Pominięto: **${skipped.title}**`);
+      return reply(interaction, `Pominięto: **${skipped.title}**`);
     }
     case 'pauza': {
       const state = existing.togglePause();
-      return reply(interaction, state === 'paused' ? '⏸️ Wstrzymano. Użyj `/pauza` jeszcze raz, żeby wznowić.' : '▶️ Wznowiono.');
+      return reply(interaction, state === 'paused' ? 'Wstrzymano. Użyj `/pauza` jeszcze raz, żeby wznowić.' : 'Wznowiono.');
     }
     case 'stop': {
       if (!existing) return reply(interaction, 'Bot nie jest na żadnym kanale.', { ephemeral: true });
       existing.leave('stop');
-      return reply(interaction, '⏹️ Zatrzymano muzykę i wyczyszczono kolejkę. Do usłyszenia!');
+      return reply(interaction, 'Zatrzymano muzykę i wyczyszczono kolejkę. Do usłyszenia!');
     }
     case 'glosnosc': {
       const percent = interaction.options.getInteger('procent');

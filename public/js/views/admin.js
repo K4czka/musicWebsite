@@ -296,7 +296,6 @@ function bindExpand(root) {
 // Wyróżniony panel premiery (wydanie z ostatnich 14 dni), w kolorach okładki.
 function premiereHTML(p, palette) {
   const a = p.album;
-  const elapsed = Math.min(p.day, 14);
   const points = Array.from({ length: 14 }, (_, i) => {
     const d = p.daily[i];
     return d
@@ -311,7 +310,7 @@ function premiereHTML(p, palette) {
     <div class="premiere-head">
       <a href="/album/${a.id}" class="premiere-cover">${coverHTML(a.cover, { seed: a.id, cls: 'cover-lg' })}</a>
       <div class="premiere-info">
-        <span class="premiere-badge">${icon('calendar', 14)} Premiera · ${elapsed === 1 ? 'dziś' : `dzień ${elapsed} z 14`}</span>
+        <span class="premiere-badge">${icon('calendar', 14)} Premiera</span>
         <h2 class="premiere-title"><a href="/album/${a.id}">${esc(a.title)}</a></h2>
         <p class="muted">${TYPE_LABEL[a.type]} · wydane ${esc(fmtDate(p.start))} · ${tracksLabel(a.trackCount)}</p>
       </div>
@@ -517,6 +516,10 @@ function readDuration(file) {
   });
 }
 
+const uploadHint = (type) => `MP3, WAV, FLAC, M4A, OGG, OPUS — do 300 MB na plik. ${type === 'single'
+  ? 'Utwór dostanie tytuł singla.'
+  : 'Tytuł zostanie wzięty z nazwy pliku (możesz go potem zmienić).'}`;
+
 export async function adminReleaseView({ view, params }) {
   if (!guard(view)) return;
   const isNew = params.id === 'nowe';
@@ -617,7 +620,7 @@ export async function adminReleaseView({ view, params }) {
           <input type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.opus,.aac" multiple hidden>
           ${icon('upload', 28)}
           <strong>Przeciągnij pliki audio tutaj lub kliknij, aby wybrać</strong>
-          <span class="muted small">MP3, WAV, FLAC, M4A, OGG, OPUS — do 300 MB na plik. Tytuł zostanie wzięty z nazwy pliku (możesz go potem zmienić).</span>
+          <span class="muted small upload-hint">${uploadHint(album.type)}</span>
         </label>
         <div class="upload-list"></div>
       </section>`}
@@ -710,7 +713,11 @@ export async function adminReleaseView({ view, params }) {
         toast('Wydanie utworzone — teraz dodaj utwory');
         navigate(`/admin/wydania/${res.album.id}`, { replace: true });
       } else {
-        album = res.album;
+        update(res);
+        // Odtwarzacz od razu pokazuje nową okładkę, naklejkę winyla i tytuły.
+        player.patchAlbum(album.id, { cover: album.cover, vinyl: album.vinyl, albumTitle: album.title });
+        tracks.forEach((t) => player.patchTrack(t.id, { title: t.title }));
+        view.querySelector('.upload-hint').textContent = uploadHint(album.type);
         toast('Zapisano zmiany');
         btn.disabled = false;
         removeCover = false;

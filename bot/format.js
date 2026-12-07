@@ -1,5 +1,9 @@
 // Formatowanie tekstów w wiadomościach bota.
 
+// Każda wiadomość bota zaczyna się od nutki. To zwykły znak, nie emotka — emotki są tylko przy głośności.
+export const NOTE = '♫';
+export const say = (text) => `${NOTE} ┃ ${text}`;
+
 export function fmtTime(seconds) {
   const s = Math.max(0, Math.floor(Number(seconds) || 0));
   const h = Math.floor(s / 3600);
@@ -11,7 +15,7 @@ export function fmtTime(seconds) {
 export function progressBar(position, duration, width = 16) {
   const p = duration ? Math.min(1, position / duration) : 0;
   const at = Math.min(width - 1, Math.round(p * (width - 1)));
-  return `${'▬'.repeat(at)}🔘${'▬'.repeat(width - 1 - at)}`;
+  return `${'▬'.repeat(at)}●${'▬'.repeat(width - 1 - at)}`;
 }
 
 export const normalize = (value) => String(value ?? '')

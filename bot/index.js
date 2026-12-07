@@ -5,6 +5,7 @@ import { config, inviteUrl } from './config.js';
 import { site, ffmpegHeaders } from './site.js';
 import { MusicManager } from './music.js';
 import { commandData, handleCommand, handleAutocomplete, nowPlayingEmbed } from './commands.js';
+import { say } from './format.js';
 
 // ---------- Tryb sprawdzania: npm run bot:sprawdz ----------
 
@@ -94,11 +95,11 @@ const manager = new MusicManager({
   },
   error(music, track, message) {
     console.warn(`[${music.guild.name}] ${track ? `„${track.title}”: ` : ''}${message}`);
-    send(music, track ? `⚠️ Nie udało się odtworzyć **${track.title}**: ${message}` : `⚠️ ${message}`);
+    send(music, say(track ? `Nie udało się odtworzyć **${track.title}**: ${message}` : message));
   },
   left(music, reason, wasPlaying) {
-    if (reason === 'idle') send(music, '👋 Wychodzę z kanału po 2 minutach ciszy.');
-    else if (reason === 'disconnected' && wasPlaying) send(music, '👋 Rozłączono mnie z kanału.');
+    if (reason === 'idle') send(music, say('Wychodzę z kanału po 2 minutach ciszy.'));
+    else if (reason === 'disconnected' && wasPlaying) send(music, say('Rozłączono mnie z kanału.'));
   },
 });
 
@@ -143,13 +144,13 @@ client.on(Events.GuildCreate, (guild) => enforceGuild(guild));
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.inGuild()) {
-    if (interaction.isRepliable()) await interaction.reply({ content: 'Komendy działają tylko na serwerze.' }).catch(() => {});
+    if (interaction.isRepliable()) await interaction.reply({ content: say('Komendy działają tylko na serwerze.') }).catch(() => {});
     return;
   }
   if (!isAllowedGuild(interaction.guildId)) {
     if (interaction.isAutocomplete()) return interaction.respond([]).catch(() => {});
     if (interaction.isRepliable()) {
-      await interaction.reply({ content: 'Ten bot jest prywatny i nie działa na tym serwerze.', flags: MessageFlags.Ephemeral }).catch(() => {});
+      await interaction.reply({ content: say('Ten bot jest prywatny i nie działa na tym serwerze.'), flags: MessageFlags.Ephemeral }).catch(() => {});
     }
     return;
   }
@@ -158,7 +159,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isChatInputCommand()) return await handleCommand(interaction, manager);
   } catch (err) {
     console.error(err);
-    const payload = { content: `⚠️ Coś poszło nie tak: ${err.message}` };
+    const payload = { content: say(`Coś poszło nie tak: ${err.message}`) };
     if (interaction.isRepliable()) {
       if (interaction.deferred || interaction.replied) await interaction.editReply(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});

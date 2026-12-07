@@ -70,6 +70,7 @@ npm run create-admin -- <login> <nowe-hasło>
 - Przy zaplanowanej premierze opcja **„Zapowiedz premierę na stronie głównej”**: zapowiedź zajmuje miejsce panelu „Najnowsze wydanie” (płyta jeszcze schowana w okładce): tytuł, typ, data z godziną i odliczanie (dni : godz. : min : sek.), a wszystkie wydania trafiają do siatki. Przy filtrze, do którego zapowiedź nie pasuje (np. „Albumy i EP” przy singlu), wraca zwykłe „Najnowsze wydanie”. Utwory są niedostępne do chwili premiery; po odliczeniu zapowiedź sama zmienia się w zwykłe wydanie. Bez zaznaczenia premiera jest niespodzianką. W panelu: znaczek „Zapowiedziane” / „Niespodzianka” przy zaplanowanych premierach.
 - Wgrywanie wielu plików naraz (przeciągnij i upuść) z paskiem postępu: MP3, WAV, FLAC, M4A, OGG, OPUS, AAC
 - Edycja tytułów, tekstów piosenek, kolejności utworów
+- Singiel: wgrany utwór automatycznie dostaje tytuł singla, a zmiana tytułu singla zmienia też tytuł utworu
 - Ustawienia: nazwa artysty, domyślna naklejka winyla, kolor akcentu, zmiana hasła
 
 Odtworzenie liczy się po 30 s słuchania (albo po 80% krótszego utworu). Ponowne odtworzenia z tego samego adresu IP w ciągu 30 s nie są liczone.
@@ -111,10 +112,10 @@ Bot działa, dopóki działa ten komputer i obie aplikacje (strona i bot). Plik 
 | `/pauza` | Wstrzymuje lub wznawia |
 | `/stop` | Zatrzymuje, czyści kolejkę i wychodzi z kanału |
 | `/kolejka` | Pokazuje, co gra i co będzie dalej |
-| `/teraz` | Aktualny utwór z paskiem postępu |
+| `/jakiutwor` | Aktualny utwór z paskiem postępu |
 | `/glosnosc procent` | Głośność bota 0–100% |
 
-Sterować (graj, pomiń, stop…) może tylko ktoś z tego samego kanału głosowego co bot; `/kolejka` i `/teraz` działają wszędzie. Gdy na kanale nie ma nikogo albo kolejka się skończy, bot się wstrzymuje i po 2 minutach wychodzi (czas zmienisz w `.env`: `BOT_IDLE_SECONDS`).
+Sterować (graj, pomiń, stop…) może tylko ktoś z tego samego kanału głosowego co bot; `/kolejka` i `/jakiutwor` działają wszędzie. Gdy na kanale nie ma nikogo albo kolejka się skończy, bot się wstrzymuje i po 2 minutach wychodzi (czas zmienisz w `.env`: `BOT_IDLE_SECONDS`).
 
 ## Struktura
 

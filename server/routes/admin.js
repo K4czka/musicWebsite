@@ -159,8 +159,15 @@ router.patch('/albums/:id', albumUpload, withUploadCleanup((req, res) => {
   }
   const keys = Object.keys(fields);
   if (keys.length) {
-    db.prepare(`UPDATE albums SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
-      .run(...keys.map((k) => fields[k]), id);
+    transaction(() => {
+      db.prepare(`UPDATE albums SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
+        .run(...keys.map((k) => fields[k]), id);
+      // Zmiana tytułu singla zmienia też tytuł jego utworu (jeśli nazywał się tak jak singiel).
+      const type = fields.type ?? existing.type;
+      if (type === 'single' && fields.title !== undefined && fields.title !== existing.title) {
+        db.prepare('UPDATE tracks SET title = ? WHERE album_id = ? AND title = ?').run(fields.title, id, existing.title);
+      }
+    });
   }
   oldFiles.forEach(unlinkQuiet);
   res.json(albumWithTracks(id));
@@ -194,10 +201,13 @@ router.put('/albums/:id/order', (req, res) => {
 
 router.post('/albums/:id/tracks', upload.single('audio'), withUploadCleanup((req, res) => {
   const albumId = toId(req.params.id);
-  getAlbumRow(albumId);
+  const album = getAlbumRow(albumId);
   if (!req.file) throw new HttpError(400, 'Wybierz plik audio');
-  const title = cleanText(req.body.title, { max: 200, field: 'Tytuł' }) ||
-    path.parse(req.file.originalname).name.slice(0, 200) || 'Bez tytułu';
+  // W singlu utwór nazywa się tak jak singiel; w albumach i EP tytuł jest z nazwy pliku.
+  const title = album.type === 'single'
+    ? album.title
+    : cleanText(req.body.title, { max: 200, field: 'Tytuł' }) ||
+      path.parse(req.file.originalname).name.slice(0, 200) || 'Bez tytułu';
   const duration = Math.max(0, Number(req.body.duration) || 0);
   const lyrics = cleanText(req.body.lyrics, { max: 20000, field: 'Tekst' });
   const { next } = db.prepare('SELECT COALESCE(MAX(track_number), 0) + 1 AS next FROM tracks WHERE album_id = ?').get(albumId);

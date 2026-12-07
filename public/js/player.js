@@ -236,6 +236,26 @@ class Player extends EventTarget {
     if (this.current?.id === id) Object.assign(this.current, data);
   }
 
+  /**
+   * Nowe dane wydania (okładka, naklejka winyla, tytuł) dla wszystkich jego utworów w kolejce.
+   * Bez tego odtwarzacz pokazywałby stare grafiki aż do włączenia innej płyty
+   * (kolejka jest też zapamiętywana między wizytami).
+   */
+  patchAlbum(albumId, data) {
+    const lists = [this.context.tracks, this.manual, this.current ? [this.current] : []];
+    let changed = false;
+    for (const list of lists) {
+      for (const t of list) {
+        if (t.albumId !== albumId) continue;
+        if (Object.keys(data).some((k) => t[k] !== data[k])) changed = true;
+        Object.assign(t, data);
+      }
+    }
+    if (!changed) return;
+    this.save();
+    if (this.current?.albumId === albumId) this.emit('trackinfo');
+  }
+
   // ---------- Ładowanie i zdarzenia audio ----------
 
   load(track, autoplay) {

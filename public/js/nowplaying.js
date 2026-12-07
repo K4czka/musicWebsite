@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { player } from './player.js';
+import { on as onStore } from './store.js';
 import { icon } from './icons.js';
 import { esc, fmtTime, coverHTML, makeSlider, emptyState, openModal } from './ui.js';
 import { likeButtonHTML, vinylHTML, labelFor } from './components.js';
@@ -16,11 +17,14 @@ const np = () => document.getElementById('nowplaying');
 
 // ---------- Teksty ----------
 
+// Przy okazji tekstu bierzemy świeże dane wydania: okładka i naklejka winyla mogły się zmienić,
+// a kolejka w odtwarzaczu bywa zapamiętana jeszcze z poprzedniej wizyty.
 async function getLyrics(track) {
   if (!lyricsCache.has(track.id)) {
     try {
       const data = await api(`/tracks/${track.id}`);
       lyricsCache.set(track.id, data.lyrics || '');
+      player.patchAlbum(data.albumId, { cover: data.cover, vinyl: data.vinyl, albumTitle: data.albumTitle });
     } catch {
       lyricsCache.set(track.id, '');
     }
@@ -371,6 +375,14 @@ export function initNowPlaying() {
       renderTab();
     }
   });
+  // Zmieniła się okładka / naklejka / tytuł granego wydania albo domyślna naklejka — przerysuj płytę.
+  const redrawRecord = () => {
+    if (!player.current) return;
+    renderCapsuleTrack();
+    if (expanded) renderTrack();
+  };
+  player.addEventListener('trackinfo', redrawRecord);
+  onStore('site', redrawRecord);
   player.addEventListener('queue', () => {
     if (expanded && tab === 'queue') renderTab();
   });
